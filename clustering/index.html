@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clustering Lab</title>
+<meta name="description" content="Clustering for CS 473, following Murphy PML §21.1–21.2: evaluating clusterings with purity, Rand index, adjusted Rand index and mutual information; hierarchical agglomerative clustering with single, complete and average linkage; dendrograms; complexity; and exam practice.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">CS 473 &middot; Module 19 &middot; Murphy &sect;21.1&ndash;21.2 &middot; Clustering</p>
+    <h1>Clustering Lab</h1>
+    <p class="lede">
+      How do you group data when nobody tells you the groups, and how do you score the result? Nine linked labs cover
+      the evaluation metrics of &sect;21.1 and hierarchical agglomerative clustering in &sect;21.2. Each tab goes
+      <b>intuition &rarr; definition &rarr; formula &rarr; worked example &rarr; experiment</b>. Every number on the page is computed
+      in your browser by the real algorithms, from the points you see.
+    </p>
+    <p class="def">
+      <b>Notation (Murphy):</b> <span class="tex" data-tex="N"></span> objects; features <span class="tex" data-tex="x_n\in\mathbb R^D"></span> or a
+      dissimilarity matrix <span class="tex" data-tex="D\in\mathbb R^{N\times N}"></span> with <span class="tex" data-tex="d_{ii'}\ge 0"></span>,
+      <span class="tex" data-tex="d_{ii}=0"></span>. A clustering is a partition <span class="tex" data-tex="U=\{u_1,\dots,u_R\}"></span>; the true classes are
+      <span class="tex" data-tex="V=\{v_1,\dots,v_C\}"></span>. <span class="tex" data-tex="G, H"></span> are groups (clusters) of points with sizes
+      <span class="tex" data-tex="n_G, n_H"></span>.
+    </p>
+  </header>
+
+  <nav class="tabs" aria-label="Modules">
+    <a href="#m1" data-tab="m1"><span class="tn">1</span>What is clustering?</a>
+    <a href="#m2" data-tab="m2"><span class="tn">2</span>Purity</a>
+    <a href="#m3" data-tab="m3"><span class="tn">3</span>Rand &amp; ARI</a>
+    <a href="#m4" data-tab="m4"><span class="tn">4</span>Mutual information</a>
+    <a href="#m5" data-tab="m5"><span class="tn">5</span>HAC simulator</a>
+    <a href="#m6" data-tab="m6" class="featured"><span class="tn">6</span>Linkage &#9733;</a>
+    <a href="#m7" data-tab="m7"><span class="tn">7</span>Dendrogram</a>
+    <a href="#m8" data-tab="m8"><span class="tn">8</span>Complexity</a>
+    <a href="#m9" data-tab="m9"><span class="tn">9</span>Practice quiz</a>
+    <a href="#sheet" data-tab="sheet"><span class="tn">&Sigma;</span>Formulas &amp; checklist</a>
+  </nav>
+
+  <main>
+
+  <!-- ================================================================ MODULE 1 -->
+  <section class="module" id="m1" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 1 &middot; &sect;21.1 Introduction</p>
+      <h2>Grouping without an answer key</h2>
+      <p class="lede-s"><b>Clustering</b> partitions the data into groups so that objects in the same group are similar and objects in different groups are not.
+        It is <b>unsupervised</b>: there is no <span class="tex" data-tex="y_n"></span> to learn from, and the algorithm invents the group names itself.</p>
+    </div>
+
+    <div class="grid-pr">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Intuition</span> Dots become groups</h3><span class="tag">synthetic data</span></div>
+        <svg id="i-svg" class="plot" role="img" aria-label="Scatter plot of unlabeled points that can be colored by cluster"></svg>
+        <p class="note" id="i-cap"></p>
+        <div class="btn-row"><button class="btn btn-main" id="i-go">Cluster it &#9656;</button><button class="btn" id="i-new">New data</button></div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3><span class="stage">Definition</span> Supervised vs. unsupervised</h3>
+          <table class="data wrap">
+            <tr><th></th><th>classification</th><th>clustering</th></tr>
+            <tr><td>training data</td><td>pairs <span class="tex" data-tex="(x_n, y_n)"></span></td><td><span class="tex" data-tex="x_n"></span> only (or <span class="tex" data-tex="D"></span>)</td></tr>
+            <tr><td>what is learned</td><td>a map <span class="tex" data-tex="x\mapsto y"></span></td><td>a partition of the <span class="tex" data-tex="N"></span> objects</td></tr>
+            <tr><td>label names</td><td>given (&ldquo;cat&rdquo;)</td><td>invented (&ldquo;cluster 2&rdquo;); permuting them changes nothing</td></tr>
+            <tr><td>can we check it?</td><td>yes: test accuracy</td><td>only indirectly (see below)</td></tr>
+          </table>
+        </div>
+        <div class="callout"><b>Why &ldquo;unsupervised&rdquo;?</b> No teacher signal ever says which points belong together. The only guide is a notion of similarity, so the
+          choice of distance (and, for HAC, linkage) <i>is</i> the model.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3><span class="stage">Formula</span> Two kinds of input: features <span class="tex" data-tex="X"></span> or dissimilarities <span class="tex" data-tex="D"></span></h3>
+        <div class="seg" id="i-metric"><button data-v="euclidean">Euclidean</button><button data-v="manhattan">Manhattan</button></div></div>
+      <p class="lede-s">Murphy (&sect;21.1) allows either input. A <b>feature matrix</b> <span class="tex" data-tex="X\in\mathbb R^{N\times D}"></span> has one row per object. A
+        <b>dissimilarity matrix</b> <span class="tex" data-tex="D\in\mathbb R^{N\times N}"></span> stores <span class="tex" data-tex="d_{ii'}"></span>, how different objects
+        <span class="tex" data-tex="i"></span> and <span class="tex" data-tex="i'"></span> are. Hover a cell of <span class="tex" data-tex="D"></span>.</p>
+      <div class="xd">
+        <figure><figcaption><span class="tex" data-tex="X"></span> &nbsp;(5 &times; 2)</figcaption><div id="i-X"></div></figure>
+        <div class="arrow">&rarr;<small>compute every pair</small></div>
+        <figure><figcaption><span class="tex" data-tex="D"></span> &nbsp;(5 &times; 5)</figcaption><div id="i-D" class="tablewrap"></div></figure>
+        <figure><figcaption>the points</figcaption><svg id="i-mini" class="plot mini" role="img" aria-label="The five points with the hovered pair joined"></svg></figure>
+      </div>
+      <p class="note" id="i-Dnote"></p>
+      <div class="grid3 small-gap">
+        <p class="pill"><b><span class="tex" data-tex="X \to D"></span> is always possible</b>: pick a distance and compute all <span class="tex" data-tex="\binom N2"></span> pairs.</p>
+        <p class="pill"><b><span class="tex" data-tex="D \to X"></span> is not</b>: dissimilarities may come from a survey (&ldquo;how similar are these two songs?&rdquo;) and need not be distances between any points.</p>
+        <p class="pill"><b>So:</b> HAC needs only <span class="tex" data-tex="D"></span>; K-means needs <span class="tex" data-tex="X"></span>, because it averages points into centroids.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="stage">Worked example</span> Why evaluating a clustering is hard</h3>
+      <div class="grid2">
+        <div class="twopanel">
+          <figure><svg id="i-k2" class="plot" role="img" aria-label="The same data split into two clusters"></svg><figcaption>K = 2: &ldquo;two groups&rdquo;</figcaption></figure>
+          <figure><svg id="i-k4" class="plot" role="img" aria-label="The same data split into four clusters"></svg><figcaption>K = 4: &ldquo;four groups&rdquo;</figcaption></figure>
+        </div>
+        <div class="explain">
+          <p>Same 16 points, two clusterings. <b>Which is correct?</b> Both are defensible: there are two coarse groups, each made of two tight blobs. Without labels there is no ground truth to compare against.</p>
+          <ul class="plain">
+            <li><b>No test set:</b> &ldquo;accuracy&rdquo; is undefined, because the algorithm&rsquo;s cluster names are arbitrary.</li>
+            <li><b>The objective is ours:</b> &ldquo;similar&rdquo; depends on the distance and the scale of the features.</li>
+            <li><b>Granularity is ambiguous:</b> the data may have structure at several scales, as here.</li>
+          </ul>
+          <p>Murphy&rsquo;s way out (&sect;21.1.1): when some labels exist for evaluation, use <b>external</b> metrics that compare the partition <span class="tex" data-tex="U"></span> with the classes <span class="tex" data-tex="V"></span> while ignoring how clusters are named. That is the next three tabs: purity, the Rand index, and mutual information.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 2 -->
+  <section class="module" id="m2" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 2 &middot; &sect;21.1.1.1 Purity &middot; Eq. 21.1 &middot; Fig. 21.1</p>
+      <h2>Purity: is each cluster dominated by one class?</h2>
+      <p class="lede-s"><span class="stage">Intuition</span> Look inside each cluster and find its most common true class. Purity is the fraction of all objects that
+        belong to their cluster&rsquo;s majority class. Glyphs below are <b>true classes</b>; boxes are <b>predicted clusters</b>.</p>
+    </div>
+
+    <div class="grid-pr">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Experiment</span> Move objects between clusters</h3><span class="tag">starts at Murphy&rsquo;s Fig. 21.1</span></div>
+        <div id="pu-legend"></div>
+        <svg id="pu-board" class="board" role="img" aria-label="Clusters as boxes containing class glyphs; drag glyphs between boxes"></svg>
+        <div class="btn-row sm" id="pu-presets"></div>
+        <div class="stats" id="pu-stats"></div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3><span class="stage">Definition</span> The ingredients</h3>
+          <ul class="plain">
+            <li><span class="tex" data-tex="N_{ij}"></span>: number of objects in cluster <span class="tex" data-tex="i"></span> that belong to class <span class="tex" data-tex="j"></span>.</li>
+            <li><span class="tex" data-tex="N_i=\sum_j N_{ij}"></span>: size of cluster <span class="tex" data-tex="i"></span>; <span class="tex" data-tex="N=\sum_i N_i"></span>.</li>
+            <li><span class="tex" data-tex="p_{ij}=N_{ij}/N_i"></span>: the class distribution inside cluster <span class="tex" data-tex="i"></span>.</li>
+            <li><span class="tex" data-tex="p_i=\max_j p_{ij}"></span>: purity of cluster <span class="tex" data-tex="i"></span> (share of its biggest class).</li>
+          </ul>
+          <div class="tex-block" data-tex="\text{purity} \triangleq \sum_i \frac{N_i}{N}\, p_i \qquad (21.1)"></div>
+          <p class="note">A size-weighted average of the cluster purities. Range: <span class="tex" data-tex="(0,1]"></span>, higher is better.</p>
+        </div>
+        <div class="card">
+          <h3><span class="stage">Worked example</span> Your numbers</h3>
+          <div id="pu-table" class="tablewrap"></div>
+          <div class="calc" id="pu-calc"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Why perfect purity can be a terrible clustering</h3><button class="btn" id="pu-trap">Put every point in its own cluster</button></div>
+      <div id="pu-trapnote" class="callout"></div>
+      <p class="note">Purity trades off nothing against the number of clusters, so it cannot be used to choose <span class="tex" data-tex="K"></span>. The Rand index penalizes split classes through FN pairs, and NMI through the
+        entropy <span class="tex" data-tex="H(U)"></span> of the clustering.</p>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 3 -->
+  <section class="module" id="m3" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 3 &middot; &sect;21.1.1.2 Rand index &middot; Eqs. 21.2&ndash;21.3</p>
+      <h2>Rand index: judge every pair of objects</h2>
+      <p class="lede-s"><span class="stage">Intuition</span> A clustering makes one decision for each pair of objects: <i>together</i> or <i>apart</i>. The truth (classes) makes the
+        same kind of decision. The Rand index is the fraction of the <span class="tex" data-tex="\binom N2"></span> pairs on which they agree. Cluster names never matter.</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="stage">Definition</span> Four kinds of pairs</h3>
+      <div class="grid4">
+        <div class="pairdef TP"><b>TP</b> true positive<span>same class, same cluster</span></div>
+        <div class="pairdef TN"><b>TN</b> true negative<span>different class, different cluster</span></div>
+        <div class="pairdef FP"><b>FP</b> false positive<span>different class, but same cluster</span></div>
+        <div class="pairdef FN"><b>FN</b> false negative<span>same class, but different clusters</span></div>
+      </div>
+      <div class="tex-block" data-tex="R \triangleq \frac{TP+TN}{TP+FP+FN+TN} \qquad (21.2)"></div>
+    </div>
+
+    <div class="grid-pr">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Experiment</span> Click two objects</h3><span class="tag">numbers label objects</span></div>
+        <div id="ri-legend"></div>
+        <svg id="ri-board" class="board" role="img" aria-label="Clusters as boxes containing numbered class glyphs"></svg>
+        <div class="btn-row sm" id="ri-presets"></div>
+        <div class="stats" id="ri-stats"></div>
+      </div>
+      <div class="col">
+        <div class="card"><h3>The selected pair</h3><div id="ri-pair"></div></div>
+        <div class="card">
+          <h3>Pair confusion matrix</h3>
+          <div id="ri-cm"></div>
+          <div class="calc" id="ri-der"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3><span class="stage">Worked example</span> Counting pairs from the table</h3>
+        <p class="note">With <span class="tex" data-tex="N_{ij}"></span> objects in a cell, <span class="tex" data-tex="\binom{N_{ij}}{2}=N_{ij}(N_{ij}-1)/2"></span> pairs share both a cluster and a class.</p>
+        <div id="ri-cont" class="tablewrap"></div>
+      </div>
+      <div class="card">
+        <h3><span class="stage">Formula</span> Rand and adjusted Rand, with your numbers</h3>
+        <div class="calc" id="ri-calc"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Why adjust for chance?</h3><button class="btn btn-main" id="ri-chance-go">Shuffle the labels 1000&times;</button></div>
+      <p class="lede-s">Keep the cluster sizes, assign objects to clusters at random, and score it. If a meaningless clustering still scores 0.6, a score of 0.68 is not impressive.
+        The adjusted Rand index (Hubert &amp; Arabie, Eq. 21.3) subtracts the expected score under random labeling with the same cluster and class sizes, so <b>chance &asymp; 0</b>, <b>perfect = 1</b>, and worse than chance is negative.</p>
+      <svg id="ri-chance" class="plot" role="img" aria-label="Histograms of Rand index and adjusted Rand index under random labels"></svg>
+      <div class="legend"><span><i class="sw histR"></i> R under shuffling</span><span><i class="sw histA"></i> AR under shuffling</span><span><i class="sw mk"></i> your clustering</span></div>
+      <p class="callout" id="ri-chance-note"></p>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 4 -->
+  <section class="module" id="m4" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 4 &middot; &sect;21.1.1.3 Mutual information &middot; Eqs. 21.4&ndash;21.5</p>
+      <h2>Mutual information: how much does the cluster tell you about the class?</h2>
+      <p class="lede-s"><span class="stage">Intuition</span> Pick an object at random. You want to guess its class. How many yes/no questions (bits) do you need? Now someone tells you its
+        <i>cluster</i>. If that makes the guess much easier, the clustering carries information about the classes. <span class="tex" data-tex="\mathbb I(U,V)"></span> is the number of bits saved.</p>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3><span class="stage">Definition</span> The probabilities</h3>
+        <ul class="plain">
+          <li><span class="tex" data-tex="p_{UV}(i,j)=\frac{|u_i\cap v_j|}{N}"></span>: <b>joint</b>, the chance a random object is in cluster <span class="tex" data-tex="u_i"></span> <i>and</i> class <span class="tex" data-tex="v_j"></span>.</li>
+          <li><span class="tex" data-tex="p_U(i)=\frac{|u_i|}{N}"></span>, <span class="tex" data-tex="p_V(j)=\frac{|v_j|}{N}"></span>: <b>marginals</b>, the row and column sums of the joint.</li>
+          <li><span class="tex" data-tex="H(V)=-\sum_j p_V(j)\log_2 p_V(j)"></span>: <b>entropy</b>, the average bits to name the class. <span class="tex" data-tex="H(U)"></span> likewise for the cluster.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="stage">Formula</span> MI and normalized MI</h3>
+        <div class="tex-block" data-tex="\mathbb I(U,V)=\sum_{i=1}^{R}\sum_{j=1}^{C} p_{UV}(i,j)\,\log\frac{p_{UV}(i,j)}{p_U(i)\,p_V(j)} \qquad (21.4)"></div>
+        <div class="tex-block" data-tex="NMI(U,V) \triangleq \frac{\mathbb I(U,V)}{\big(H(U)+H(V)\big)/2}\in[0,1] \qquad (21.5)"></div>
+        <p class="note">Each term compares the actual joint with what independence would give (<span class="tex" data-tex="p_Up_V"></span>). Equivalent form:
+          <span class="tex" data-tex="\mathbb I = H(V) - H(V\mid U)"></span>. MI alone grows when you add clusters (many small pure clusters reach <span class="tex" data-tex="\mathbb I = H(V)"></span>), so Eq. 21.5 divides by the average entropy. We use <span class="tex" data-tex="\log_2"></span> (bits); NMI does not depend on the base.</p>
+      </div>
+    </div>
+    <div class="grid-pr">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Experiment</span> High vs. low mutual information</h3></div>
+        <div id="mi-legend"></div>
+        <svg id="mi-board" class="board" role="img" aria-label="Clusters as boxes containing class glyphs"></svg>
+        <div class="btn-row sm" id="mi-presets"></div>
+        <div class="stats" id="mi-stats"></div>
+        <svg id="mi-bar" class="plot" role="img" aria-label="Entropy bars: H(V) split into I and H(V|U)"></svg>
+        <p class="callout" id="mi-read"></p>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3><span class="stage">Worked example</span> Joint table</h3>
+          <p class="note">Each cell: count/N, with its term <span class="tex" data-tex="p\log_2\frac{p}{p_Up_V}"></span> underneath. Darker = more probability.</p>
+          <div id="mi-joint" class="tablewrap"></div>
+        </div>
+        <div class="card"><h3>Substituted</h3><div class="calc" id="mi-calc"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 5 -->
+  <section class="module" id="m5" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 5 &middot; &sect;21.2.1 The algorithm</p>
+      <h2>Hierarchical agglomerative clustering, one merge at a time</h2>
+      <p class="lede-s"><span class="stage">Intuition</span> Start with every object as its own cluster. Repeatedly find the two <b>closest clusters</b> and merge them, until one cluster
+        remains. &ldquo;Closest&rdquo; between groups is defined by a <b>linkage</b> (tab 6). The history of merges is the dendrogram (tab 7).</p>
+    </div>
+    <div class="card algo-card">
+      <h3><span class="stage">Definition</span> The algorithm, in plain English</h3>
+      <ol class="steps compact">
+        <li>Start with <span class="tex" data-tex="N"></span> clusters <span class="tex" data-tex="\{1\},\dots,\{N\}"></span> and the matrix <span class="tex" data-tex="D"></span>.</li>
+        <li>Find the pair of current clusters <span class="tex" data-tex="(G,H)"></span> with the smallest linkage <span class="tex" data-tex="d(G,H)"></span>.</li>
+        <li>Merge them: <span class="tex" data-tex="G\cup H"></span> replaces <span class="tex" data-tex="G"></span> and <span class="tex" data-tex="H"></span>. Record the height <span class="tex" data-tex="d(G,H)"></span>.</li>
+        <li>Update the row of <span class="tex" data-tex="G\cup H"></span> in the cluster matrix. Repeat from 2 until one cluster is left (<span class="tex" data-tex="N-1"></span> merges).</li>
+      </ol>
+    </div>
+
+    <div class="card sticky-ctl ctlbar">
+      <div class="btn-row">
+        <button class="btn" id="h-reset" title="Reset to step 0">&#8676; Reset</button>
+        <button class="btn" id="h-back" title="Step back (←)">&#9664; Back</button>
+        <button class="btn btn-main" id="h-play">&#9654; Play</button>
+        <button class="btn" id="h-fwd" title="Step forward (→)">Next &#9654;</button>
+        <button class="btn" id="h-end" title="Jump to the end">End &#8677;</button>
+        <span class="num stepc" id="h-step"></span>
+        <label class="mini">speed <input type="range" id="h-speed" min="250" max="2000" step="50" value="900" dir="rtl" aria-label="Playback speed"></label>
+      </div>
+      <div class="btn-row">
+        <div class="seg" id="h-method"><button data-v="single">Single</button><button data-v="complete">Complete</button><button data-v="average">Average</button></div>
+        <div class="seg" id="h-metric"><button data-v="euclidean">Euclidean</button><button data-v="manhattan">Manhattan</button></div>
+      </div>
+    </div>
+
+    <div class="grid-pr">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Experiment</span> The points</h3>
+          <div class="seg" id="h-mode"><button data-v="edit">Drag / add</button><button data-v="remove">Remove</button></div></div>
+        <svg id="h-svg" class="plot" role="img" aria-label="Editable scatter plot; the two clusters about to merge are ringed"></svg>
+        <div class="legend"><span><i class="ringsw ra"></i> G (next merge)</span><span><i class="ringsw rb"></i> H (next merge)</span><span><i class="sw dotgray"></i> singleton</span><span class="muted">click empty space to add (max 30), drag to move</span></div>
+        <div class="btn-row sm" id="h-data">
+          <button class="btn" data-kind="compact">Compact blobs</button>
+          <button class="btn" data-kind="elongated">Elongated</button>
+          <button class="btn" data-kind="chain">Chain / bridge</button>
+          <button class="btn" data-kind="random">Random</button>
+          <button class="btn btn-quiet" data-clear="1">Clear</button>
+        </div>
+        <p class="note" id="h-msg"></p>
+      </div>
+      <div class="col">
+        <div class="card"><h3>What happens at this step</h3><div id="h-explain" class="explain"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3><span class="stage">Worked example</span> Cluster dissimilarity matrix</h3><span class="tag" id="h-mcap"></span></div>
+      <p class="note">Row/column = a current cluster (point numbers in braces). The <b class="minsw">highlighted cell</b> is the minimum, which is merged next; its row and column are shaded.</p>
+      <div id="h-matrix" class="tablewrap"></div>
+    </div>
+    <div class="card">
+      <h3>The dendrogram so far</h3>
+      <p class="note">Dark: merges done. Orange: the most recent. Dashed: the merge about to happen.</p>
+      <svg id="h-dendro" class="plot" role="img" aria-label="Partial dendrogram up to the current step"></svg>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 6 -->
+  <section class="module" id="m6" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 6 &middot; &sect;21.2.1.1&ndash;21.2.1.3 Single, complete and average link &middot; Eqs. 21.6&ndash;21.8</p>
+      <h2>Linkage: what does &ldquo;distance between two groups&rdquo; mean?</h2>
+      <p class="lede-s"><span class="stage">Intuition</span> We know <span class="tex" data-tex="d_{ii'}"></span> for two <i>points</i>. For two <i>groups</i> <span class="tex" data-tex="G"></span> and
+        <span class="tex" data-tex="H"></span> there are <span class="tex" data-tex="n_G n_H"></span> cross distances, and we must summarize them with one number. Take the smallest, the largest, or the mean:
+        that single choice changes the shape of every cluster HAC finds.</p>
+    </div>
+
+    <div class="grid3 linkdefs">
+      <div class="card ldef s"><h3>Single link</h3><div class="tex-block" data-tex="d_{SL}(G,H)=\min_{i\in G,\,i'\in H} d_{ii'}\quad(21.6)"></div><p>The <b>closest</b> pair. &ldquo;Nearest neighbor&rdquo; linkage: two groups are close if <i>any</i> two members are.</p></div>
+      <div class="card ldef c"><h3>Complete link</h3><div class="tex-block" data-tex="d_{CL}(G,H)=\max_{i\in G,\,i'\in H} d_{ii'}\quad(21.7)"></div><p>The <b>farthest</b> pair. &ldquo;Furthest neighbor&rdquo;: two groups are close only if <i>all</i> members are.</p></div>
+      <div class="card ldef a"><h3>Average link</h3><div class="tex-block" data-tex="d_{avg}(G,H)=\frac{1}{n_Gn_H}\sum_{i\in G}\sum_{i'\in H}d_{ii'}\quad(21.8)"></div><p>The <b>mean</b> over all <span class="tex" data-tex="n_Gn_H"></span> pairs. Every member counts.</p></div>
+    </div>
+
+    <div class="card feature">
+      <div class="card-h"><h3><span class="stage">Experiment</span> Drag the points of <b class="ga">G</b> and <b class="gb">H</b></h3>
+        <div class="btn-row">
+          <div class="seg big" id="lk-method"><button data-v="single">Single</button><button data-v="complete">Complete</button><button data-v="average">Average</button></div>
+          <div class="seg" id="lk-metric"><button data-v="euclidean">Euclidean</button><button data-v="manhattan">Manhattan</button></div>
+        </div></div>
+      <div class="grid-pr">
+        <div>
+          <svg id="lk-svg" class="plot" role="img" aria-label="Two groups of draggable points with the linkage-defining pair highlighted"></svg>
+          <div class="legend"><span><i class="sw near"></i> closest pair (single)</span><span><i class="sw far"></i> farthest pair (complete)</span><span><i class="sw avg"></i> every pair (average)</span><span class="muted">points snap to a 0.5 grid</span></div>
+          <div class="btn-row sm" id="lk-presets"><button class="btn" data-p="base">Default</button><button class="btn" data-p="tails">Long tails</button><button class="btn" data-p="round">Two round groups</button></div>
+        </div>
+        <div class="col">
+          <div><h4 class="mini-h">All cross distances <span class="tex" data-tex="d_{ii'}"></span></h4><div id="lk-table" class="tablewrap"></div></div>
+          <div class="calc" id="lk-calc"></div>
+          <div class="stats three" id="lk-tiles"></div>
+          <p class="note" id="lk-order"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card feature" id="cmp-anchor">
+      <div class="card-h"><h3><span class="stage">Worked example</span> Same data, three linkages, side by side</h3>
+        <label class="mini">K = <b id="cmp-kv">3</b> <input type="range" id="cmp-k" min="1" max="10" value="3" aria-label="Number of clusters"></label></div>
+      <div class="btn-row sm">
+        <span id="cmp-data" class="btn-row sm">
+          <button class="btn" data-kind="compact">Compact blobs</button><button class="btn" data-kind="elongated">Elongated</button>
+          <button class="btn" data-kind="chain">Chain / bridge</button><button class="btn" data-kind="random">Random</button></span>
+        <div class="seg" id="cmp-metric"><button data-v="euclidean">Euclidean</button><button data-v="manhattan">Manhattan</button></div>
+        <label class="chk"><input type="checkbox" id="cmp-mst" checked> MST on single-link panel (dashed = the K&minus;1 longest edges, cut)</label>
+      </div>
+      <div class="grid3">
+        <figure class="cmpfig"><figcaption>Single (min)</figcaption><svg id="cmp-single" class="plot" role="img" aria-label="Single-linkage clusters"></svg><svg id="cmpd-single" class="plot" role="img" aria-label="Single-linkage dendrogram"></svg></figure>
+        <figure class="cmpfig"><figcaption>Complete (max)</figcaption><svg id="cmp-complete" class="plot" role="img" aria-label="Complete-linkage clusters"></svg><svg id="cmpd-complete" class="plot" role="img" aria-label="Complete-linkage dendrogram"></svg></figure>
+        <figure class="cmpfig"><figcaption>Average (mean)</figcaption><svg id="cmp-average" class="plot" role="img" aria-label="Average-linkage clusters"></svg><svg id="cmpd-average" class="plot" role="img" aria-label="Average-linkage dendrogram"></svg></figure>
+      </div>
+      <div id="cmp-table" class="tablewrap"></div>
+      <p class="callout" id="cmp-verdict"></p>
+      <p class="note">This uses the shared point set; edit it in tab 5 or tab 7 and come back.</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Why single linkage builds long chains</h3>
+        <p>Single linkage merges <span class="tex" data-tex="G"></span> and <span class="tex" data-tex="H"></span> as soon as <i>one</i> member of each is close. A line of points, each near the next,
+          is merged link by link even if its two ends are far apart. A few &ldquo;bridge&rdquo; points between two blobs are enough to fuse them. Murphy: single link clusters can violate
+          the <b>compactness</b> property that all members be similar to each other.</p>
+        <div class="btn-row"><button class="btn btn-main" id="chain-go">Load the chain data, K = 2</button></div>
+        <p class="note">At K = 2, single linkage typically returns one 19-point <p class="note">Watch the single-link panel join both blobs through the bridge while complete linkage cuts the bridge in the middle.</p>ldquo;cluster<p class="note">Watch the single-link panel join both blobs through the bridge while complete linkage cuts the bridge in the middle.</p>rdquo; (both blobs plus the bridge) and splits off only the small group on top; complete and average linkage split the two blobs instead.</p>
+      </div>
+      <div class="card">
+        <h3>Why complete linkage encourages compact clusters</h3>
+        <p>When complete linkage merges at height <span class="tex" data-tex="h"></span>, <i>every</i> cross pair is within <span class="tex" data-tex="h"></span>. Since earlier merges were lower, the merged
+          cluster&rsquo;s <b>diameter</b> <span class="tex" data-tex="\max_{i,i'\in G\cup H} d_{ii'}"></span> equals <span class="tex" data-tex="h"></span>. One far-flung member keeps a group &ldquo;far&rdquo;, so
+          clusters stay tight and roughly round. The price: it can split a genuinely elongated cluster, and is sensitive to outliers.</p>
+        <p class="note">See the &ldquo;largest diameter&rdquo; column above: complete linkage usually has the smallest value; single linkage usually the biggest gap.</p>
+      </div>
+      <div class="card">
+        <h3>Why average linkage is a compromise</h3>
+        <p>The mean sits between the min and the max: <span class="tex" data-tex="d_{SL}\le d_{avg}\le d_{CL}"></span> always. One close pair cannot pull two groups together (as in single), and one far pair cannot keep them apart (as in complete).
+          It tends to give compact clusters that are still relatively far apart. Murphy notes it is the common default.</p>
+      </div>
+      <div class="card">
+        <h3>Single linkage = minimum spanning tree</h3>
+        <p>Single linkage always merges along the shortest edge joining two different clusters. That is exactly <b>Kruskal&rsquo;s algorithm</b> for the MST. So the single-link tree is the MST with its edges sorted by length;
+          cutting the <span class="tex" data-tex="K-1"></span> longest MST edges gives the single-link <span class="tex" data-tex="K"></span>-clustering. Live check on the current data:</p>
+        <div id="mst-check" class="calc"></div>
+      </div>
+    </div>
+
+    <div class="card feature">
+      <div class="card-h"><h3>Invariance to strictly increasing transformations of <span class="tex" data-tex="d"></span></h3>
+        <div class="btn-row">
+          <label class="mini">transform <select id="inv-f"><option value="sq">d²</option><option value="sqrt">√d</option><option value="log1p">log(1+d)</option><option value="exp">eᵈ</option><option value="affine">3d + 2 (affine)</option></select></label>
+          <button class="btn" id="inv-new">New random points</button>
+          <button class="btn btn-main" id="inv-find">Find a counterexample for average</button>
+        </div></div>
+      <div class="grid2">
+        <div class="explain">
+          <p>Replace every <span class="tex" data-tex="d_{ii'}"></span> by <span id="inv-tex"></span>, with <span class="tex" data-tex="f"></span> strictly increasing (<span class="tex" data-tex="a<b\Rightarrow f(a)<f(b)"></span>).</p>
+          <p><b>Single and complete are invariant.</b> Every decision they make is a comparison of individual <span class="tex" data-tex="d"></span>&rsquo;s (a min, a max, then the smallest of those). Since
+            <span class="tex" data-tex="\min f(d) = f(\min d)"></span> and <span class="tex" data-tex="\max f(d)=f(\max d)"></span>, and <span class="tex" data-tex="f"></span> preserves order, every comparison comes out the same. Same tree; only the heights get relabeled by <span class="tex" data-tex="f"></span>.</p>
+          <p><b>Average is not.</b> A mean does not commute with <span class="tex" data-tex="f"></span>: <span class="tex" data-tex="\overline{f(d)}\ne f(\bar d)"></span>. Example: means of <span class="tex" data-tex="\{1,5\}"></span> and <span class="tex" data-tex="\{3.5,3.5\}"></span> are 3 and 3.5, but after squaring they are 13 and 12.25. The order flips. Exception: affine <span class="tex" data-tex="f(d)=ad+b"></span>, <span class="tex" data-tex="a>0"></span>, does commute with the mean.</p>
+          <p class="note">Practical meaning: single and complete linkage depend only on the <i>ranking</i> of dissimilarities (ordinal data is enough); average linkage depends on the actual scale.</p>
+          <div id="inv-table" class="tablewrap"></div>
+          <p class="note" id="inv-msg"></p>
+        </div>
+        <div class="invfigs">
+          <figure><figcaption>7 points (colors = average link, K = 3)</figcaption><svg id="inv-pts" class="plot" role="img" aria-label="Seven points"></svg></figure>
+          <figure><figcaption>average linkage on <span class="tex" data-tex="d"></span></figcaption><svg id="inv-d1" class="plot" role="img" aria-label="Average-linkage dendrogram on d"></svg></figure>
+          <figure><figcaption>average linkage on <span class="tex" data-tex="f(d)"></span></figcaption><svg id="inv-d2" class="plot" role="img" aria-label="Average-linkage dendrogram on f of d"></svg></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 7 -->
+  <section class="module" id="m7" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 7 &middot; &sect;21.2.1&ndash;21.2.2 Dendrograms</p>
+      <h2>The dendrogram: every K at once</h2>
+      <p class="lede-s"><span class="stage">Intuition</span> A dendrogram is the merge history drawn as a tree. Leaves are points; each horizontal bar is a merge drawn at its height
+        <span class="tex" data-tex="d(G,H)"></span>. A horizontal cut at height <span class="tex" data-tex="h"></span> undoes every merge above <span class="tex" data-tex="h"></span>; the branches it crosses are the clusters.
+        For single, complete and average linkage the heights never decrease, so the tree never crosses itself.</p>
+    </div>
+    <div class="card sticky-ctl ctlbar">
+      <div class="btn-row">
+        <div class="seg" id="d-method"><button data-v="single">Single</button><button data-v="complete">Complete</button><button data-v="average">Average</button></div>
+        <div class="seg" id="d-metric"><button data-v="euclidean">Euclidean</button><button data-v="manhattan">Manhattan</button></div>
+        <span class="mini">K: <span class="btn-row sm" id="d-k"><button class="btn" data-k="1">1</button><button class="btn" data-k="2">2</button><button class="btn" data-k="3">3</button><button class="btn" data-k="4">4</button><button class="btn" data-k="5">5</button><button class="btn" data-k="6">6</button></span></span>
+        <label class="mini grow">cut height <input type="range" id="d-range" min="0" max="1000" value="500" aria-label="Cut height"></label>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Experiment</span> Points (drag, click to add)</h3></div>
+        <svg id="d-svg" class="plot" role="img" aria-label="Scatter plot colored by the clusters at the cut"></svg>
+        <div class="btn-row sm" id="d-data">
+          <button class="btn" data-kind="compact">Compact blobs</button><button class="btn" data-kind="elongated">Elongated</button>
+          <button class="btn" data-kind="chain">Chain / bridge</button><button class="btn" data-kind="random">Random</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Dendrogram (drag the cut line)</h3><span class="tag">hover a bar to see its points</span></div>
+        <svg id="d-dendro" class="plot dendro" role="img" aria-label="Dendrogram with a draggable horizontal cut line"></svg>
+      </div>
+    </div>
+    <div class="stats" id="d-stats"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Reading the cut</h3>
+        <div id="d-explain" class="explain"></div>
+        <h3>Why HAC does not need K in advance</h3>
+        <p>K-means must be told <span class="tex" data-tex="K"></span> before it runs, and returns one partition. HAC runs once, with no <span class="tex" data-tex="K"></span>, and returns a nested family of
+          <span class="tex" data-tex="N"></span> partitions, one for every <span class="tex" data-tex="K=1,\dots,N"></span>. You choose <span class="tex" data-tex="K"></span> afterwards by where you cut,
+          often in a <b>long vertical gap</b> (a range of heights where nothing merges, meaning well-separated groups). Moving the line never re-runs the algorithm; it only reads the tree.</p>
+      </div>
+      <div class="card"><h3>Merge history</h3><p class="note">Greyed rows lie above the cut (undone).</p><div id="d-table" class="tablewrap tall"></div></div>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 8 -->
+  <section class="module" id="m8" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 8 &middot; &sect;21.2.1 Computational cost</p>
+      <h2>How expensive is HAC?</h2>
+      <p class="lede-s">Every exact method first needs all <span class="tex" data-tex="\binom N2"></span> dissimilarities: <span class="tex" data-tex="O(N^2)"></span> memory and time, before any merging.
+        The question is what the <span class="tex" data-tex="N-1"></span> merges cost on top of that.</p>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <h3><span class="tex" data-tex="O(N^3)"></span>: naive</h3>
+        <p>At step <span class="tex" data-tex="t"></span> there are <span class="tex" data-tex="k=N-t"></span> clusters. Finding the closest pair scans all <span class="tex" data-tex="\binom k2"></span> entries of the cluster matrix.
+          After merging, the new row is computed from the two old rows in <span class="tex" data-tex="O(k)"></span> (min, max or size-weighted mean).</p>
+        <div class="tex-block" data-tex="\sum_{k=2}^{N}\binom k2=\binom{N+1}{3}\approx\frac{N^3}{6}"></div>
+      </div>
+      <div class="card">
+        <h3><span class="tex" data-tex="O(N^2\log N)"></span>: priority queue</h3>
+        <p>Keep all pair distances in a min-heap. Each step pops the minimum in <span class="tex" data-tex="O(\log N)"></span> instead of scanning, discarding entries that mention a cluster that no longer exists.
+          The merge then pushes <span class="tex" data-tex="O(N)"></span> new distances at <span class="tex" data-tex="O(\log N)"></span> each:</p>
+        <div class="tex-block" data-tex="\underbrace{N}_{\text{merges}}\times\underbrace{O(N\log N)}_{\text{pushes}}=O(N^2\log N)"></div>
+      </div>
+      <div class="card">
+        <h3><span class="tex" data-tex="O(N^2)"></span>: single linkage</h3>
+        <p>Single linkage = MST (tab 6). Prim&rsquo;s algorithm on a dense matrix adds one vertex per round and updates <span class="tex" data-tex="N"></span> &ldquo;best edge&rdquo; values: <span class="tex" data-tex="N"></span> rounds &times; <span class="tex" data-tex="O(N)"></span>.
+          Sorting the <span class="tex" data-tex="N-1"></span> edges is only <span class="tex" data-tex="O(N\log N)"></span>. (SLINK reaches the same bound.) Since reading <span class="tex" data-tex="D"></span> is already <span class="tex" data-tex="\Theta(N^2)"></span>, this is optimal.</p>
+      </div>
+    </div>
+    <div class="grid-pr">
+      <div class="card">
+        <div class="card-h"><h3><span class="stage">Experiment</span> Measured work vs. N</h3><span class="tag">average linkage, random points</span></div>
+        <svg id="cx-chart" class="plot" role="img" aria-label="Log-log plot of operations against N for three algorithms"></svg>
+        <p class="note" id="cx-slopes"></p>
+      </div>
+      <div class="card">
+        <h3>Run all three at one N</h3>
+        <label class="ctl">N = <b id="cx-nv">300</b><input type="range" id="cx-n" min="20" max="600" step="10" value="300" aria-label="Number of points"></label>
+        <div class="btn-row"><button class="btn btn-main" id="cx-run">Run</button></div>
+        <div id="cx-out" class="tablewrap"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>HAC vs. K-means</h3>
+      <div class="tablewrap">
+        <table class="data wrap cmp">
+          <tr><th></th><th>K-means (centroid-based)</th><th>HAC (merge-based)</th></tr>
+          <tr><td>a cluster is represented by</td><td>its centroid <span class="tex" data-tex="\mu_k"></span>, a mean of points</td><td>its member set; the linkage compares members directly</td></tr>
+          <tr><td>input</td><td>feature vectors <span class="tex" data-tex="X"></span></td><td>any dissimilarity matrix <span class="tex" data-tex="D"></span></td></tr>
+          <tr><td>K</td><td>chosen before running</td><td>chosen after, by cutting the tree</td></tr>
+          <tr><td>output</td><td>one flat partition</td><td>a nested hierarchy (dendrogram)</td></tr>
+          <tr><td>cost</td><td><span class="tex" data-tex="O(NKD)"></span> per iteration, few iterations</td><td><span class="tex" data-tex="O(N^2)"></span> memory; <span class="tex" data-tex="O(N^2)"></span> to <span class="tex" data-tex="O(N^3)"></span> time</td></tr>
+          <tr><td>randomness</td><td>depends on initialization (local optima)</td><td>deterministic (up to ties)</td></tr>
+          <tr><td>decisions</td><td>points can move between clusters every iteration</td><td>greedy: a merge is never undone</td></tr>
+          <tr><td>cluster shapes</td><td>convex, roughly spherical (Voronoi cells)</td><td>depends on linkage: chains (single) to compact (complete)</td></tr>
+        </table>
+      </div>
+      <div class="btn-row">
+        <label class="mini">K = <b id="km-kv">3</b> <input type="range" id="km-k" min="1" max="8" value="3" aria-label="K"></label>
+        <button class="btn" id="km-seed">Re-run K-means with a new initialization</button>
+        <div class="seg" id="km-method"><button data-v="single">Single</button><button data-v="complete">Complete</button><button data-v="average">Average</button></div>
+      </div>
+      <div class="btn-row sm" id="km-data"><button class="btn" data-kind="compact">Compact blobs</button><button class="btn" data-kind="elongated">Elongated</button><button class="btn" data-kind="chain">Chain / bridge</button><button class="btn" data-kind="random">Random</button></div>
+      <div class="grid2">
+        <figure class="cmpfig"><figcaption>K-means (crosses = centroids)</figcaption><svg id="km-svg" class="plot" role="img" aria-label="K-means clustering"></svg></figure>
+        <figure class="cmpfig"><figcaption>HAC, cut at the same K</figcaption><svg id="km-hac" class="plot" role="img" aria-label="Hierarchical clustering"></svg></figure>
+      </div>
+      <p class="note" id="km-info"></p>
+    </div>
+  </section>
+
+  <!-- ================================================================ MODULE 9 -->
+  <section class="module" id="m9" hidden>
+    <div class="mhead">
+      <p class="kicker">Module 9 &middot; Exam practice</p>
+      <h2>Practice quiz</h2>
+      <p class="lede-s">Answer first. &ldquo;Show solution&rdquo; unlocks after your first attempt; a wrong answer opens the step-by-step solution automatically. Numeric answers accept decimals or fractions (e.g. <code>12/17</code>), within &plusmn;0.005 of the exact value.
+        Progress is saved in this browser.</p>
+    </div>
+    <div class="grid-pr">
+      <div class="col" id="qz-list"></div>
+      <div class="col sticky-side">
+        <div class="card">
+          <h3>Score</h3>
+          <div class="stats" id="qz-score"></div>
+          <div id="qz-topics" class="topiclist"></div>
+          <div class="btn-row sm"><button class="btn btn-quiet" id="qz-reset">Reset progress</button></div>
+        </div>
+        <div class="card"><h3>Filter by topic</h3><div class="btn-row sm" id="qz-filter"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ SHEET -->
+  <section class="module" id="sheet" hidden>
+    <div class="mhead">
+      <p class="kicker">Formula sheet &middot; &sect;21.1&ndash;21.2</p>
+      <h2>Everything on one page</h2>
+    </div>
+    <div class="cheat">
+      <div class="card">
+        <h3>Purity (&sect;21.1.1.1)</h3>
+        <div class="tex-block" data-tex="p_{ij}=\frac{N_{ij}}{N_i},\quad p_i=\max_j p_{ij},\quad \text{purity}=\sum_i\frac{N_i}{N}p_i=\frac{\sum_i\max_jN_{ij}}{N}\quad(21.1)"></div>
+        <p>Range <span class="tex" data-tex="(0,1]"></span>. Singletons give 1: it ignores the number of clusters.</p>
+      </div>
+      <div class="card">
+        <h3>Rand index (&sect;21.1.1.2)</h3>
+        <div class="tex-block" data-tex="R=\frac{TP+TN}{TP+FP+FN+TN}\quad(21.2)"></div>
+        <div class="tex-block" data-tex="TP=\sum_{ij}\tbinom{N_{ij}}2,\ \ TP{+}FP=\sum_i\tbinom{N_i}2,\ \ TP{+}FN=\sum_j\tbinom{N_{\cdot j}}2,\ \ \text{total}=\tbinom N2"></div>
+      </div>
+      <div class="card">
+        <h3>Adjusted Rand index</h3>
+        <div class="tex-block" data-tex="AR=\frac{\text{index}-\mathbb E[\text{index}]}{\max\text{index}-\mathbb E[\text{index}]}\quad(21.3)"></div>
+        <div class="tex-block" data-tex="\mathbb E[TP]=\frac{\sum_i\binom{N_i}2\sum_j\binom{N_{\cdot j}}2}{\binom N2},\quad \max TP=\tfrac12\Big[\sum_i\tbinom{N_i}2+\sum_j\tbinom{N_{\cdot j}}2\Big]"></div>
+        <p>Chance &asymp; 0, perfect = 1, can be negative.</p>
+      </div>
+      <div class="card">
+        <h3>Mutual information (&sect;21.1.1.3)</h3>
+        <div class="tex-block" data-tex="\mathbb I(U,V)=\sum_{i,j}p_{UV}(i,j)\log\frac{p_{UV}(i,j)}{p_U(i)p_V(j)}\quad(21.4)"></div>
+        <div class="tex-block" data-tex="NMI=\frac{\mathbb I(U,V)}{(H(U)+H(V))/2}\quad(21.5),\qquad H(U)=-\sum_ip_U(i)\log p_U(i)"></div>
+        <p><span class="tex" data-tex="\mathbb I=H(V)-H(V|U)\ge 0"></span>; 0 iff independent.</p>
+      </div>
+      <div class="card">
+        <h3>Linkages (&sect;21.2.1)</h3>
+        <div class="tex-block" data-tex="d_{SL}=\min_{i\in G,i'\in H}d_{ii'}\ (21.6)\qquad d_{CL}=\max_{i\in G,i'\in H}d_{ii'}\ (21.7)"></div>
+        <div class="tex-block" data-tex="d_{avg}=\frac1{n_Gn_H}\sum_{i\in G}\sum_{i'\in H}d_{ii'}\ (21.8)\qquad d_{SL}\le d_{avg}\le d_{CL}"></div>
+        <p>Update after merging <span class="tex" data-tex="G,H"></span>: <span class="tex" data-tex="d(G{\cup}H,K)="></span> min / max / <span class="tex" data-tex="\frac{n_Gd(G,K)+n_Hd(H,K)}{n_G+n_H}"></span>.</p>
+      </div>
+      <div class="card">
+        <h3>Properties</h3>
+        <ul class="plain">
+          <li>Single: chaining; = MST (Kruskal); <span class="tex" data-tex="O(N^2)"></span>.</li>
+          <li>Complete: merge height = diameter of the new cluster; compact clusters.</li>
+          <li>Average: compromise; common default.</li>
+          <li>Single &amp; complete: invariant to strictly increasing <span class="tex" data-tex="f(d)"></span>; average only to affine <span class="tex" data-tex="ad+b,\ a>0"></span>.</li>
+          <li>Heights are monotone for all three; cut at <span class="tex" data-tex="h"></span>: <span class="tex" data-tex="K=N-\#\{\text{merges}\le h\}"></span>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Complexity</h3>
+        <ul class="plain">
+          <li>Store <span class="tex" data-tex="D"></span>: <span class="tex" data-tex="O(N^2)"></span> memory.</li>
+          <li>Naive: <span class="tex" data-tex="\sum_k\binom k2\approx N^3/6 = O(N^3)"></span>.</li>
+          <li>Priority queue: <span class="tex" data-tex="O(N^2\log N)"></span>.</li>
+          <li>Single link via MST / SLINK: <span class="tex" data-tex="O(N^2)"></span>.</li>
+          <li>K-means: <span class="tex" data-tex="O(NKD)"></span> per iteration.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Common traps</h3>
+        <ul class="plain">
+          <li>Purity of singletons is 1; never use purity to choose K.</li>
+          <li>FP means &ldquo;wrongly <i>grouped</i>&rdquo;, FN &ldquo;wrongly <i>split</i>&rdquo;.</li>
+          <li>Random clusterings have a large R (many TN); compare with ARI.</li>
+          <li>Average linkage divides by <span class="tex" data-tex="n_Gn_H"></span>, not <span class="tex" data-tex="n_G+n_H"></span>.</li>
+          <li>Manhattan: <span class="tex" data-tex="|\Delta x_1|+|\Delta x_2|"></span>, no square root.</li>
+          <li>Count clusters at a cut by vertical lines crossed, not by leaves.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Mastery checklist</h3><span class="tag" id="mastery-n"></span></div>
+      <div class="progress"><i id="mastery-bar"></i></div>
+      <div id="mastery" class="mastery"></div>
+      <div class="btn-row sm"><button class="btn btn-quiet" id="mastery-reset">Clear checklist</button></div>
+    </div>
+  </section>
+
+  </main>
+
+  <footer class="foot">
+    <p>Murphy, <i>Probabilistic Machine Learning: An Introduction</i> (MIT Press, 2022), &sect;21.1&ndash;21.2. Fig. 21.1&rsquo;s example follows Manning, Raghavan &amp; Sch&uuml;tze (2008).
+      Adjusted Rand index: Hubert &amp; Arabie (1985). Equation numbers follow the 2022 edition; draft versions may differ slightly. All data are synthetic. Every number is computed in your browser.</p>
+  </footer>
+</div>
+<div id="tip" class="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="model.js"></script>
+<script src="questions.js"></script>
+<script src="ui.js"></script>
+<script src="hac.js"></script>
+<script src="intro.js"></script>
+<script src="metrics.js"></script>
+<script src="linkage.js"></script>
+<script src="complexity.js"></script>
+<script src="quiz.js"></script>
+</body>
+</html>
