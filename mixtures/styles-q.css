@@ -1,0 +1,15 @@
+/* Module 11 (practice & mastery) and the cheat sheet */
+.q-rows { display: flex; flex-direction: column; gap: 4px; }
+.q-trow { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px; gap: 2px 8px; align-items: center; padding: 5px 6px; border-radius: 8px; text-decoration: none; color: var(--ink-2); font-size: 14px; }
+.q-trow:hover { background: var(--sunken); }
+.q-trow .tbar { grid-column: 2 / 4; margin: 0; }
+.q-tn { font: 600 12px var(--font-mono); color: var(--muted); text-align: center; }
+.q-tname { color: var(--ink); font-weight: 500; }
+.q-tname small { display: block; font: 500 11.5px var(--font-mono); color: var(--muted); }
+.q-tpct { font: 600 13px var(--font-mono); text-align: right; color: var(--good); }
+.q-run { font-size: 15px; }
+.q-solved { color: var(--good); }
+.qcard .opts .opt .katex { font-size: 1em; }
+.q-trap { border-top: 1px dashed var(--line-2); padding-top: 6px; }
+.q-trap b { color: var(--bad); }
+#qz-mod .btn, #qz-type .btn { min-width: 34px; }

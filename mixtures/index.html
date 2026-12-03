@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mixtures &amp; Spectral Clustering Lab</title>
+<meta name="description" content="Mixture models, EM and spectral clustering for CS 473, following Murphy PML §21.4–21.6: why K-means fails, Gaussian mixtures, responsibilities, EM step by step, K-means as a limit of EM, covariance structure, label switching and WAIC, mixtures of Bernoullis, graph Laplacians, normalized cuts, random walks, biclustering, and exam practice.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles-a.css">
+<link rel="stylesheet" href="styles-b.css">
+<link rel="stylesheet" href="styles-c.css">
+<link rel="stylesheet" href="styles-q.css">
+</head>
+<body>
+<div class="layout">
+
+  <nav class="side" aria-label="Modules">
+    <p class="brand">CS 473 &middot; Module 20</p>
+    <a href="#m1" data-tab="m1"><span class="tn">1</span><span>Why K-means is limited<small>&sect;21.3&ndash;21.5 preview</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m2" data-tab="m2"><span class="tn">2</span><span>Gaussian mixture models<small>&sect;21.4.1</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m3" data-tab="m3" class="featured"><span class="tn">3</span><span>Expectation&ndash;Maximization &#9733;<small>&sect;21.4.1</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m4" data-tab="m4"><span class="tn">4</span><span>K-means as a special case<small>&sect;21.4.1.1</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m5" data-tab="m5"><span class="tn">5</span><span>Covariance matrices<small>&sect;21.4.1</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m6" data-tab="m6"><span class="tn">6</span><span>Label switching &amp; model selection<small>&sect;21.4.1.2&ndash;3</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m7" data-tab="m7"><span class="tn">7</span><span>Mixtures of Bernoullis<small>&sect;21.4.2</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m8" data-tab="m8" class="featured"><span class="tn">8</span><span>Spectral clustering &#9733;<small>&sect;21.5, &sect;21.5.2&ndash;3</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m9" data-tab="m9"><span class="tn">9</span><span>Normalized cuts &amp; random walks<small>&sect;21.5.1, &sect;21.5.4</small><span class="mbar"><i></i></span></span></a>
+    <a href="#m10" data-tab="m10"><span class="tn">10</span><span>Biclustering<small>&sect;21.6</small><span class="mbar"><i></i></span></span></a>
+    <div class="sep"></div>
+    <a href="#m11" data-tab="m11"><span class="tn">11</span><span>Practice &amp; mastery<small>quiz &middot; derivations &middot; tracker</small></span></a>
+    <a href="#sheet" data-tab="sheet"><span class="tn">&Sigma;</span><span>Cheat sheet<small>equations &middot; when &middot; traps</small></span></a>
+  </nav>
+
+  <div class="content">
+    <header class="masthead">
+      <p class="eyebrow">CS 473 &middot; Module 20 &middot; Murphy &sect;21.4&ndash;21.6</p>
+      <h1>Mixtures &amp; Spectral Clustering Lab</h1>
+      <p class="lede">
+        K-means draws straight borders between round blobs. Real clusters are stretched, uneven, overlapping or curled around each other.
+        This lab builds the two big fixes in Murphy&rsquo;s chapter 21: <b>mixture models fitted by EM</b>, which give each cluster a shape and a size,
+        and <b>spectral clustering</b>, which clusters by connectivity instead of distance. Every concept goes
+        <b>problem &rarr; why old methods fail &rarr; intuition &rarr; demo &rarr; equation &rarr; variables &rarr; worked example &rarr; meaning &rarr; check</b>.
+        Every number on the page is computed live in your browser.
+      </p>
+    </header>
+
+    <main>
+      <section class="module" id="m1" hidden></section>
+      <section class="module" id="m2" hidden></section>
+      <section class="module" id="m3" hidden></section>
+      <section class="module" id="m4" hidden></section>
+      <section class="module" id="m5" hidden></section>
+      <section class="module" id="m6" hidden></section>
+      <section class="module" id="m7" hidden></section>
+      <section class="module" id="m8" hidden></section>
+      <section class="module" id="m9" hidden></section>
+      <section class="module" id="m10" hidden></section>
+      <section class="module" id="m11" hidden></section>
+      <section class="module" id="sheet" hidden></section>
+    </main>
+
+    <footer class="foot">
+      <p>Kevin P. Murphy, <i>Probabilistic Machine Learning: An Introduction</i> (MIT Press, 2022), &sect;21.4&ndash;21.6. Spectral clustering follows
+        Shi &amp; Malik (2000), Ng, Jordan &amp; Weiss (2002) and von Luxburg&rsquo;s tutorial (2007); WAIC follows Watanabe (2010). All data are synthetic.
+        Every number is computed in your browser.</p>
+    </footer>
+  </div>
+</div>
+<div id="tip" class="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="model.js"></script>
+<script src="model-a.js"></script>
+<script src="model-b.js"></script>
+<script src="model-c.js"></script>
+<script src="ui.js"></script>
+<script src="m1.js"></script>
+<script src="m2.js"></script>
+<script src="m3.js"></script>
+<script src="m4.js"></script>
+<script src="m5.js"></script>
+<script src="m6.js"></script>
+<script src="m7.js"></script>
+<script src="m8.js"></script>
+<script src="m9.js"></script>
+<script src="m10.js"></script>
+<script src="questions.js"></script>
+<script src="quiz.js"></script>
+</body>
+</html>

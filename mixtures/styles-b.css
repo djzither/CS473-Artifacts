@@ -1,0 +1,53 @@
+/* ============================================================================
+   Modules 4-7 additions (fork B). All classes prefixed b-.
+   ========================================================================= */
+.b-toggles { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.b-toggles .b-sig { flex: 1 1 220px; max-width: 320px; }
+.b-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.b-two figure { margin: 0; text-align: center; font-size: 13.5px; color: var(--muted); }
+.b-two figcaption { font-weight: 600; color: var(--ink-2); }
+.b-rtab td:first-child { width: 120px; }
+table.data.b-left th, table.data.b-left td { text-align: left; font-family: var(--font-body); white-space: normal; font-size: 14px; }
+table.data.b-left td:first-child { font-weight: 600; color: var(--ink); }
+.b-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+
+.b-mat { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.b-checks { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.b-checks .ok { color: var(--good); font-weight: 600; }
+.b-checks .no { color: var(--bad); font-weight: 600; }
+.b-modes { margin-bottom: 4px; }
+.b-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.b-four figure { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.b-four figcaption { font-size: 13.5px; font-weight: 600; color: var(--ink); text-align: center; }
+.b-four figcaption small { display: block; font: 500 11.5px var(--font-mono); color: var(--muted); }
+.b-best td { color: var(--good); font-weight: 700; }
+
+.b-trace { width: 100%; height: auto; display: block; }
+.b-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.b-bars rect.lppd { fill: var(--pc1); } .b-bars rect.pw { fill: var(--pc2); } .b-bars rect.waic { fill: var(--ink-2); }
+.b-ptrow { display: flex; flex-wrap: wrap; gap: 6px; font: 500 12.5px var(--font-mono); }
+.b-ptrow span { background: var(--sunken); border-radius: 5px; padding: 1px 6px; }
+
+.b-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+.b-item { font: 600 13.5px var(--font-body); border: 1.5px solid var(--line-2); border-radius: 9px; padding: 8px 6px; background: var(--panel); color: var(--muted); cursor: pointer; text-align: center; }
+.b-item[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.b-item small { display: block; font: 500 11px var(--font-mono); opacity: 0.8; }
+table.b-protos { border-collapse: separate; border-spacing: 3px; font-size: 13px; }
+table.b-protos th { font: 600 11.5px var(--font-mono); color: var(--muted); padding: 2px 4px; text-align: center; white-space: nowrap; }
+table.b-protos td { padding: 0; }
+table.b-protos input[type=range] { width: 86px; }
+table.b-protos .val { font: 600 12px var(--font-mono); text-align: center; display: block; }
+table.b-terms { font-size: 13px; }
+table.b-terms td.on { color: var(--ink); font-weight: 700; }
+.b-cell { display: inline-block; width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); vertical-align: middle; }
+.b-grid { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); width: max-content; max-width: 100%; }
+.b-grid i { display: block; width: 18px; height: 6px; }
+.b-protoimg { display: flex; gap: 14px; flex-wrap: wrap; }
+.b-protoimg figure { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.b-protoimg .row { display: flex; gap: 2px; }
+.b-protoimg .row i { width: 26px; height: 26px; border-radius: 4px; display: grid; place-items: center; font: 600 10px var(--font-mono); font-style: normal; }
+.b-map td, .b-map th { text-align: left !important; white-space: normal !important; font-family: var(--font-body) !important; }
+
+@media (max-width: 700px) { .b-two { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .b-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.b-bar { width: 100%; max-width: 560px; height: auto; display: block; }
